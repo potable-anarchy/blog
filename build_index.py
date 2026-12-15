@@ -9,6 +9,17 @@ from pathlib import Path
 from datetime import datetime
 from typing import List, Dict, Tuple
 
+def published_names():
+    names = [line.strip() for line in Path('published-posts.txt').read_text().splitlines()
+             if line.strip() and not line.lstrip().startswith('#')]
+    if len(names) != len(set(names)):
+        raise ValueError('Duplicate approved filename')
+    for name in names:
+        if not re.fullmatch(r'[a-zA-Z0-9_-]+\.html', name) or not (Path('posts') / name).is_file():
+            raise ValueError(f'Invalid approved post: {name}')
+    return names
+
+
 class BlogIndexBuilder:
     def __init__(self):
         # Use relative paths that work both locally and in GitHub Actions
@@ -100,7 +111,8 @@ class BlogIndexBuilder:
     
     def load_all_posts(self):
         """Load metadata from all blog posts"""
-        for html_file in self.posts_dir.glob('*.html'):
+        for name in published_names():
+            html_file = self.posts_dir / name
             post_info = self.extract_post_info(html_file)
             self.posts.append(post_info)
         
@@ -125,7 +137,7 @@ class BlogIndexBuilder:
             return False
         
         # Generate new posts HTML
-        posts_html = '\n'.join(self.generate_post_card(post) for post in self.posts)
+        posts_html = '\n'.join(self.generate_post_card(post) for post in self.posts) or '                        <p>I\'m reviewing the archive. New and revised articles will appear here once they\'re ready.</p>'
         
         # Build new content
         new_content = (
@@ -160,7 +172,7 @@ def main():
         print("\n✓ Index built successfully!")
         print("Run this script whenever you add new posts to keep them sorted by date.")
     else:
-        print("\n✗ Failed to build index")
+        raise SystemExit("Failed to build index")
 
 
 if __name__ == "__main__":
